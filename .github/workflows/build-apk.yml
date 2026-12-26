@@ -1,0 +1,42 @@
+name: Build Castillo contra zombis APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - android-apk-src.zip
+      - .github/workflows/build-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get source files
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Unpack Android project
+        run: unzip -q android-apk-src.zip -d android-app
+      - name: Build APK
+        run: gradle -p android-app assembleDebug
+      - name: Publish downloadable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          if gh release view tower-defense-apk --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload tower-defense-apk "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create tower-defense-apk "$apk" --repo "$GITHUB_REPOSITORY" --title "Castillo contra zombis APK" --notes "APK instalable del juego Castillo contra zombis."
+          fi
